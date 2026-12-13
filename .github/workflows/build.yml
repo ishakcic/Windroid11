@@ -1,0 +1,56 @@
+name: Build WinDroid11 Personal APK
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Depoyu Klonla (Checkout)
+        uses: actions/checkout@v4
+
+      - name: JDK 17 Kurulumu
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Android SDK Lisansları ve Paketleri (API 34)
+        run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Gradle Kurulumu ve Wrapper Doğrulama
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Gradle Wrapper Eksikse Oluştur
+        run: |
+          if [ ! -f ./gradlew ]; then
+            gradle wrapper --gradle-version 8.7
+          fi
+          chmod +x ./gradlew
+
+      - name: Debug APK Derle
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: APK ve Kaynak Kodları ZIP Olarak Paketle
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/WinDroid11-Personal-debug.apk
+          zip -r WinDroid11-Personal.zip . -x "*.git*" "*/build/*" ".gradle/*" ".kotlin/*"
+
+      - name: ZIP Artefaktını Yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: WinDroid11-Personal-Build
+          path: WinDroid11-Personal.zip
+          retention-days: 30
